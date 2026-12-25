@@ -195,3 +195,22 @@ test('uses shared density and rail resize; hover opens a temporary expanded view
   rail.click('spaces-rail-toggle');
   assert.deepEqual(rail.json(rail.commands.at(-1)), ['layout.resize', { id: 'sidebar', px: 260 }]);
 });
+
+test('pending rail hover cannot reopen Spaces in Focus or Inbox', async () => {
+  for (const mode of ['focus', 'inbox']) {
+    const rail = harness({ width: 52 });
+    await rail.ready();
+    rail.event('spaces-rail', 'on_mouse_move', { bounds: { x: 0, y: 24, width: 52, height: 350 } });
+    rail.event('spaces-rail', 'on_hover', true);
+    rail.state.set('agent-board.mode', mode);
+    rail.flushTimers();
+    assert.equal(rail.overlays.length, 0);
+  }
+});
+
+test('a single checkout is not repeated under a redundant repository heading', async () => {
+  const h = harness();
+  await h.ready();
+  assert(h.find('space-main-lab/d'));
+  assert(!h.find(`group-${JSON.stringify(['machine', 'lab', 'ungrouped', 'repo', '/src/api/.git'])}`));
+});

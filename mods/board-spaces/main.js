@@ -220,9 +220,11 @@ export default class BoardSpaces extends View {
     cx.timer.after(280, () => {
       const b = this.railBounds;
       if (!this.hovered || version !== this.hoverVersion || !b || b.height <= 0 || b.width >= WIDE) return;
-      openOverlay({ mod: "board-spaces", kind: "window", frame: "none", key: "board-spaces-peek",
+      if (["focus", "inbox"].includes(shared("agent-board.mode"))) return;
+      const id = openOverlay({ mod: "board-spaces", kind: "window", frame: "none", key: "board-spaces-peek",
         at: { x: b.x, y: b.y }, width: Math.max(238, Math.min(390, preferences().width)), height: Math.max(180, b.height),
         props: { mode: "peek" } });
+      setShared("board-spaces.peek", id);
     });
   }
 
@@ -352,7 +354,7 @@ export default class BoardSpaces extends View {
 
   repos(items, level, section, renderRow, prefix) {
     return [...bucket(items, item => item.git?.common ?? null)].flatMap(([common, group]) => {
-      if (common === null) return group.map(item => renderRow(item, level));
+      if (common === null || (group.length === 1 && !group[0].git.linked)) return group.map(item => renderRow(item, level));
       return [section(groupKey(...prefix, "repo", common), group[0].git.repo, level, group, () => {
         const worktrees = group.filter(item => item.git.linked);
         return [
