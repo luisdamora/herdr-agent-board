@@ -132,6 +132,13 @@ Drag the dividers to resize the panels; use the rail buttons for temporary
 hover previews. Click the density control beside search to cycle compact,
 normal and expanded spacing in both lists.
 
+Every detected repository is collapsible, even with only one open Space.
+Inside a machine or optional display folder, the primary checkout (●) and
+linked worktrees (⎇) sit at the same depth, primary first. Rows show the
+branch, falling back to the Space name. Hover for the full context. Only
+open Spaces appear; this is not a list of all worktrees on disk. Group badges
+show total Spaces, pending attention (!), and working Spaces (●).
+
 Search temporarily reveals matches without changing saved folds. Star a space
 to pin it or assign a display folder without moving its directory. Fold a group
 or use the all-groups control; attention counts remain visible. On the right,
