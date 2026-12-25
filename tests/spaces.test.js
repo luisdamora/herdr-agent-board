@@ -27,7 +27,7 @@ function harness({ width = 260, prefs = {}, viewProps = {}, remount, metadata } 
         else if (key === 'when' && args[0]) args[1](proxy);
         else if (key.startsWith('on_')) target.events[key + (typeof args[0] === 'string' ? `:${args[0]}` : '')] = args.at(-1);
         else if (key === 'id') target.key = args[0];
-        else if (['tooltip', 'h', 'text_color'].includes(key)) target.labels[key] = args[0];
+        else if (['tooltip', 'h', 'text_color', 'pl'].includes(key)) target.labels[key] = args[0];
         return proxy;
       };
     } });
@@ -89,12 +89,15 @@ test('groups by machine and git common directory; collapsed counts survive and s
   const h = harness();
   await h.ready();
   assert(h.find('space-main-b'));
-  assert.match(h.shown(), /Worktrees/);
-  const worktrees = `group-${JSON.stringify(['machine', null, 'ungrouped', 'repo', '/src/api/.git', 'worktrees'])}`;
-  h.click(worktrees);
+  assert.doesNotMatch(h.shown(), /Worktrees/);
+  const repo = 'group-["machine",null,"ungrouped","repo","/src/api/.git"]';
+  assert.equal(h.find('row-main-a').labels.pl, h.find('row-main-b').labels.pl);
+  assert.match(h.shown(h.find(repo)), /◇ api 2 !2/);
+  h.click(repo);
   assert(!h.find('space-main-b'));
-  assert(h.find('space-main-a'));
-  h.click(worktrees);
+  assert(!h.find('space-main-a'));
+  assert.match(h.shown(h.find(repo)), /!2/);
+  h.click(repo);
   assert.match(h.shown(), /2 need you/);
   assert(h.probes.some(p => p.on === 'lab' && p.cwd === '/src/api'));
   h.click('fold-all');
@@ -208,9 +211,32 @@ test('pending rail hover cannot reopen Spaces in Focus or Inbox', async () => {
   }
 });
 
-test('a single checkout is not repeated under a redundant repository heading', async () => {
+test('a single checkout keeps its collapsible repository and falls back to its Space name without a branch', async () => {
   const h = harness();
   await h.ready();
   assert(h.find('space-main-lab/d'));
-  assert(!h.find(`group-${JSON.stringify(['machine', 'lab', 'ungrouped', 'repo', '/src/api/.git'])}`));
+  const repo = 'group-["machine","lab","ungrouped","repo","/src/api/.git"]';
+  assert.match(h.shown(h.find('space-main-lab/d')), /API on lab/);
+  h.click(repo);
+  assert(!h.find('space-main-lab/d'));
+  assert(h.find('space-main-a'));
+});
+
+test('only branch labels appear under Git repositories at every density', async () => {
+  for (const density of ['compact', 'normal', 'expanded']) {
+    const h = harness({ prefs: { 'agent-board.density': density } });
+    await h.ready();
+    assert.equal(h.shown(h.find('space-main-a')), '● main');
+    assert.equal(h.shown(h.find('space-main-b')), '⎇ topic');
+    assert.match(h.shown(h.find('space-main-c')), /Docs/);
+    h.click('favorite-b');
+    assert.match(h.shown(h.find('space-favorite-b')), /Fix/);
+  }
+});
+
+test('collapsed machine still shows ongoing work alongside attention counts', async () => {
+  const h = harness();
+  await h.ready();
+  h.click('fold-all');
+  assert.match(h.shown(h.find('group-["machine",null]')), /!2.*● 1/);
 });

@@ -97,11 +97,13 @@ function statusMark(space, t) {
 
 function badge(items, t) {
   const urgent = items.filter(item => attention(item.space));
+  const working = items.filter(({ space }) => space.status === "working").length;
   return h_flex().gap(5).items_center().flex_none().text_size(10)
     .child(div().text_color(t.dim).child(String(items.length)))
     .when(urgent.length > 0, el => el.child(div().px(4).rounded(4).bg(t.raised)
       .text_color(urgent.some(({ space }) => space.status === "blocked") ? t.blocked : t.done)
-      .tooltip(`${urgent.length} need you`).child(`!${urgent.length}`)));
+      .tooltip(`${urgent.length} need you`).child(`!${urgent.length}`)))
+    .when(working > 0, el => el.child(div().text_color(t.working).tooltip(`${working} working`).child(`● ${working}`)));
 }
 
 export default class BoardSpaces extends View {
@@ -293,6 +295,8 @@ export default class BoardSpaces extends View {
     const { space, cwd, git } = item;
     const id = `space-${kind}-${space.id}`;
     const marked = pref.favorites.includes(space.id);
+    const checkout = kind === "main" && git;
+    const label = checkout ? (space.branch || space.name) : space.name;
     const detail = [git?.repo, space.branch].filter(Boolean).join(" · ");
     const title = [space.name, machineName(machineOf(space)), detail, cwd, states[space.status]].filter(Boolean).join(" · ");
     const dragEdge = this.drag?.target === id && this.drag.edge;
@@ -319,12 +323,14 @@ export default class BoardSpaces extends View {
         })
         .on_mouse_move((event, cx) => this.trackDrop(space, id, event, cx))
         .on_mouse_up("left", (event, cx) => this.release(space, event, cx))
-        .child(statusMark(space, t))
+        .when(!checkout, el => el.child(statusMark(space, t)))
+        .when(!!checkout, el => el.child(div().flex_none().text_color(t[space.status] ?? t.dim)
+          .tooltip(git.linked ? "Linked worktree" : "Primary checkout").child(git.linked ? "⎇" : "●")))
         .child(v_flex().flex_1().min_w(0).justify_center()
-          .child(div().min_w(0).truncate().text_color(space.active ? t.accent : t.foreground).child(space.name))
-          .when(scale === sizes.expanded && !!(detail || cwd), el => el.child(div().min_w(0).truncate().text_size(10)
+          .child(div().min_w(0).truncate().text_color(space.active ? t.accent : t.foreground).child(label))
+          .when(!checkout && scale === sizes.expanded && !!(detail || cwd), el => el.child(div().min_w(0).truncate().text_size(10)
             .text_color(t.dim).child(detail || cwd))))
-        .when(scale === sizes.normal && !!space.branch && (this.measured?.width ?? DEFAULT_WIDTH) >= 230,
+        .when(!checkout && scale === sizes.normal && !!space.branch && (this.measured?.width ?? DEFAULT_WIDTH) >= 230,
           el => el.child(div().max_w(76).truncate().text_size(10)
           .text_color(t.dim).child(space.branch))))
       .when(kind === "main", el => el
@@ -354,15 +360,10 @@ export default class BoardSpaces extends View {
 
   repos(items, level, section, renderRow, prefix) {
     return [...bucket(items, item => item.git?.common ?? null)].flatMap(([common, group]) => {
-      if (common === null || (group.length === 1 && !group[0].git.linked)) return group.map(item => renderRow(item, level));
-      return [section(groupKey(...prefix, "repo", common), group[0].git.repo, level, group, () => {
-        const worktrees = group.filter(item => item.git.linked);
-        return [
-          ...group.filter(item => !item.git.linked).map(item => renderRow(item, level + 1)),
-          ...(worktrees.length ? [section(groupKey(...prefix, "repo", common, "worktrees"), "Worktrees", level + 1,
-            worktrees, () => worktrees.map(item => renderRow(item, level + 2)))] : []),
-        ];
-      })];
+      if (common === null) return group.map(item => renderRow(item, level));
+      const ordered = [...group.filter(item => !item.git.linked), ...group.filter(item => item.git.linked)];
+      return [section(groupKey(...prefix, "repo", common), `◇ ${group[0].git.repo}`, level, group,
+        () => ordered.map(item => renderRow(item, level + 1)))];
     });
   }
 
@@ -384,7 +385,7 @@ export default class BoardSpaces extends View {
             () => run("space.new", { machine: machine ?? "" }), 20)];
         return section(groupKey("machine", machine), machineName(machine), 0, items, () =>
           [...bucket(items, ({ folder }) => folder)].flatMap(([folder, group]) => folder
-            ? [section(groupKey("machine", machine, "folder", folder), folder, 1, group,
+            ? [section(groupKey("machine", machine, "folder", folder), `▤ ${folder}`, 1, group,
               () => this.repos(group, 2, section, renderRow, ["machine", machine, "folder", folder]))]
             : this.repos(group, 1, section, renderRow, ["machine", machine, "ungrouped"])), extra);
       }),
