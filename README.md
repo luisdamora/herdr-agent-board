@@ -10,17 +10,19 @@ the board is collapsed.
 
 The public layout has **no Dictar button or personal-mod dependency**. An optional
 local dictate variant can reuse a dictation mod you already have installed.
-The two bundled mods run **no programs** and use **no network**. They read Herdr's
+Spaces runs read-only `git rev-parse` probes through Herdr on the relevant
+machine to identify repositories and worktrees. The agent mods read Herdr's
 live agent model, keep local age/state data, and invoke Herdr UI commands.
 
 ## Included files
 
 | Path | Purpose |
 |---|---|
-| `layouts/agent-board.json` | 250px Spaces sidebar, terminals, 360px board, 28px status row with a 440px active-agent strip. |
+| `layouts/agent-board.json` | 250px Spaces sidebar, terminals, 360px board, 28px status row with a 510px active-agent strip. |
 | `mods/agent-board/` | Activity board, docked 52px rail, and hover overlay. |
-| `mods/agent-strip/` | Active-agent pills and idle count. |
-| `install.sh` | Copies only this layout and these two mods, then checks both mods. |
+| `mods/agent-strip/` | View controls, active-agent pills and idle count. |
+| `mods/board-spaces/` | Search, favorites, folders, density and compact rail. |
+| `install.sh` | Copies only this layout and three mods, checking before and after copying. |
 | `RECIPE.md` | Gallery build brief based on the actual implementation. |
 | `docs/prototype.html` | Static English visual reference; view D is the default. Add `?preview` for a window-only view. |
 | `docs/SPEC*.md` | Layout and behavior specifications. |
@@ -29,12 +31,12 @@ live agent model, keep local age/state data, and invoke Herdr UI commands.
 ## Requirements
 
 - Herdr installed, running, and `herdr-app` available on `PATH`.
-- Herdr's shipped `workspace-chrome`, `workspace-status`, `spaces`, `tabs`,
+- Herdr's shipped `workspace-chrome`, `workspace-status`, `tabs`,
   `pane`, `files`, and `changes` mods, including the `workspace-chrome` SVG assets.
 - A POSIX shell. Only the optional dictate variant also needs Python 3.
 
 No personal mods are needed for the public layout. Before installation, check
-that you do not already have unrelated files named `agent-board` or `agent-strip`:
+that you do not already have unrelated files named `board-spaces`, `agent-board` or `agent-strip`:
 the installer overwrites its own destination files to support updates. For a
 name clash, rename the incoming layout/mods and their references first.
 
@@ -51,7 +53,7 @@ herdr-app do layout.switch '{"name":"agent-board"}'
 
 The installer copies `layouts/agent-board.json` and each bundled mod's `main.js`
 and `mod.json` into `${HERDR_APP_HOME:-$HOME/.config/herdr-app}`. It runs
-`herdr-app check` on both mods and stops on a failed check. It never deletes
+`herdr-app check` on all three mods and stops on a failed check. It never deletes
 anything, switches layouts, restarts Herdr, or edits keys/settings/other mods.
 Herdr hot-reloads the copied files. Existing legacy installations are left alone.
 
@@ -112,12 +114,32 @@ Switch to another layout first. Then manually remove only these installed files:
 - `~/.config/herdr-app/layouts/agent-board.json`
 - `~/.config/herdr-app/mods/agent-board/`
 - `~/.config/herdr-app/mods/agent-strip/`
+- `~/.config/herdr-app/mods/board-spaces/`
 - `~/.config/herdr-app/layouts/agent-board-dictate.json`, if you generated it.
 
 Substitute your custom Herdr home if needed. Keep your personal dictate mod and
 any other layouts/mods. The installer does not perform uninstallation.
 
 ## Usage
+
+### Spaces, Inbox and Focus
+
+Use the status strip to change views. **Spaces** shows both sidebars.
+**Inbox** hides Spaces and Files, expands the agent board across all spaces,
+and offers navigation between pending agents. **Focus** hides these panels;
+click it again to return. No mode sends input to terminals or answers prompts.
+Drag the dividers to resize the panels; use the rail buttons for temporary
+hover previews. Click the density control beside search to cycle compact,
+normal and expanded spacing in both lists.
+
+Search temporarily reveals matches without changing saved folds. Star a space
+to pin it or assign a display folder without moving its directory. Fold a group
+or use the all-groups control; attention counts remain visible. On the right,
+filter to the current space or all spaces, and fold sections or helpers independently.
+
+Optional shortcut: add `"ctrl-alt-f": "agent-strip.focus"` to the applicable
+`layout:agent-board` or `layout:agent-board-dictate` section of `keys.json`
+only if unassigned. The installer leaves keybindings alone.
 
 ### Activity board
 
@@ -145,7 +167,7 @@ no command output box or progress line; working status icons still spin.
 - After clicking Collapse, leave the rail once to arm hover-open; otherwise the
   pointer left over the button would immediately reopen the board.
 - **Pin panel** restores the remembered expanded width. Collapsed state and width
-  use namespaced shared state and survive reloads. The sleeping fold is per copy.
+  use namespaced shared state and survive reloads. Section and helper folds persist across reloads.
 
 ### Status strip
 
@@ -173,6 +195,7 @@ sh -n install.sh
 python3 -m json.tool layouts/agent-board.json
 herdr-app check ~/.config/herdr-app/mods/agent-board
 herdr-app check ~/.config/herdr-app/mods/agent-strip
+herdr-app check ~/.config/herdr-app/mods/board-spaces
 herdr-app status
 herdr-app shot /tmp/herdr-shots/agent-board.png
 ```

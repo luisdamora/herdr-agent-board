@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, terminals, focused, theme, run } from "herdr";
+import { agents, terminals, focused, theme, run, shared, setShared, layout, nextCommand, closeOverlay } from "herdr";
 
 function name(a) {
   const title = (a.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, "").replace(/^\S{1,3}\s+[-–·]\s+/u, "").trim();
@@ -12,6 +12,55 @@ function name(a) {
 }
 
 export default class AgentStrip extends View {
+  init(_props, cx) {
+    cx.spawn(async cx => {
+      for (;;) {
+        const command = await nextCommand();
+        if (command === "focus") this.toggleFocus();
+        if (command === "inbox" || command === "spaces") this.mode(command);
+        cx.notify();
+      }
+    });
+  }
+
+  toggleFocus() {
+    const last = shared("agent-board.beforeFocus");
+    this.mode(shared("agent-board.mode") === "focus" ? (last === "inbox" ? "inbox" : "spaces") : "focus");
+  }
+
+  mode(target) {
+    const tree = layout();
+    const find = (id, node = tree) => node.id === id ? node :
+      (node.children ?? []).map(child => find(id, child)).find(Boolean);
+    const board = find("board");
+    if (!board || !find("sidebar")) return;
+    const previous = shared("agent-board.mode") || "spaces";
+    const key = "agent-board.previousLayout";
+    if (target === "focus" && previous !== "focus") setShared("agent-board.beforeFocus", previous);
+    if (previous === "spaces" && target !== "spaces") {
+      setShared(key, { files: find("panel")?.hidden === false, rail: shared("agent-board.collapsed") === true });
+    }
+    const saved = previous === "spaces" ? null : shared(key);
+    const show = (id, visible) => run(visible ? "layout.show" : "layout.hide", { id });
+    for (const overlayKey of ["agent-board.peek", "board-spaces.peek"]) {
+      const peek = shared(overlayKey);
+      if (!peek) continue;
+      closeOverlay(peek);
+      setShared(overlayKey, null);
+    }
+    setShared("agent-board.mode", target);
+    show("sidebar", target === "spaces");
+    if (find("panel") && (target !== "spaces" || saved)) show("panel", target === "spaces" && saved?.files === true);
+    if (target !== "focus") {
+      const rail = target === "spaces" && (saved?.rail ?? shared("agent-board.collapsed")) === true;
+      setShared("agent-board.collapsed", rail);
+      if (rail || board.size?.px < 280) {
+        run("layout.resize", { id: "board", px: rail ? 52 : shared("agent-board.expandedWidth") || 360 });
+      }
+    }
+    show("board", target !== "focus");
+  }
+
   render() {
     const t = theme();
     const list = agents();
@@ -23,6 +72,19 @@ export default class AgentStrip extends View {
     const isCurrent = a => a.focused || (f?.pane && f.pane === a.pane) || (f?.terminal && f.terminal === a.address);
     return h_flex().size_full().min_w(0).bg(t.chrome).border_t(1).border_color(t.border)
       .items_center().justify_end().px(8).gap(6).text_size(11)
+      .children(["Spaces", "Inbox", "Focus"].map(label => {
+        const value = label.toLowerCase();
+        const selected = (shared("agent-board.mode") || "spaces") === value;
+        return div().id("mode-" + value).flex_none().px(5).py(2).rounded(4).cursor_pointer()
+          .bg(selected ? t.selected : t.chrome).text_color(selected ? t.accent : t.foreground)
+          .hover(el => el.bg(t.hover)).tooltip(label === "Focus" ? "Toggle distraction-free view" : label)
+          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+          .on_click((_e, cx) => {
+            cx.stop_propagation();
+            if (value === "focus") this.toggleFocus();
+            else this.mode(value);
+          }).child(label);
+      }))
       .child(h_flex().id("active-scroll").min_w(0).gap(6).items_center().overflow_x_scrollbar()
         .children(active.map(a => {
           const kids = all.filter(k => k.parent === a.address && k.state === "live").length;

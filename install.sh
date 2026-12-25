@@ -21,13 +21,17 @@ if [ -n "${HERDR_DICTATE_MOD:-}" ]; then
     fi
 fi
 
-# Copy only this layout and its two mods; never delete other installed files.
-mkdir -p "$DEST/layouts" "$DEST/mods/agent-board" "$DEST/mods/agent-strip"
-cp "$SOURCE/layouts/agent-board.json" "$DEST/layouts/agent-board.json"
-for mod in agent-board agent-strip; do
+# Preflight all mods before changing a live layout. Install dependencies first.
+for mod in board-spaces agent-board agent-strip; do
+    herdr-app check "$SOURCE/mods/$mod"
+done
+mkdir -p "$DEST/layouts"
+for mod in board-spaces agent-board agent-strip; do
+    mkdir -p "$DEST/mods/$mod"
     cp "$SOURCE/mods/$mod/main.js" "$DEST/mods/$mod/main.js"
     cp "$SOURCE/mods/$mod/mod.json" "$DEST/mods/$mod/mod.json"
 done
+cp "$SOURCE/layouts/agent-board.json" "$DEST/layouts/agent-board.json"
 
 if [ -n "${HERDR_DICTATE_MOD:-}" ]; then
     python3 - "$DEST" "$HERDR_DICTATE_MOD" <<'PY'
@@ -58,6 +62,7 @@ status["children"].append({
 PY
 fi
 
+herdr-app check "$DEST/mods/board-spaces"
 herdr-app check "$DEST/mods/agent-board"
 herdr-app check "$DEST/mods/agent-strip"
 printf '\nInstalled. Switch to the public layout with:\n'
